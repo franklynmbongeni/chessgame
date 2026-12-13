@@ -1,5 +1,6 @@
 import pygame
 from game import Game
+from pieces import opposite
 
 pygame.init()
 
@@ -8,17 +9,45 @@ BOARD_SIZE = SQUARE_SIZE * 8
 
 LIGHT = (235, 210, 183)
 DARK = (160, 110, 80)
+WHITE_PIECE = (250, 250, 250)
+BLACK_PIECE = (20, 20, 20)
+SELECTED_COLOR = (246, 246, 105, 160)  # translucent yellow
+MOVE_COLOR = (40, 40, 40, 90)          # translucent dark grey
+
+LABELS = {"Pawn": "P", "Rook": "R", "Knight": "N", "Bishop": "B", "Queen": "Q", "King": "K"}
+
+DRAW_CAPTIONS = {
+    "stalemate": "Stalemate - draw",
+    "fifty_move": "Draw - fifty-move rule",
+    "repetition": "Draw - threefold repetition",
+    "insufficient_material": "Draw - insufficient material",
+}
 
 screen = pygame.display.set_mode((BOARD_SIZE, BOARD_SIZE))
+font = pygame.font.SysFont("arial", 42, bold=True)
 
 game = Game()
 
-def square_from_mouse():    #get the position of the click and convert it to board position
-    x,y = pygame.mouse.get_pos()
-    col = x // SQUARE_SIZE
-    row = y // SQUARE_SIZE
 
-    return (row, col)
+def square_from_mouse():
+    """Converts the mouse position to a (row, col) board square."""
+    x, y = pygame.mouse.get_pos()
+    return (y // SQUARE_SIZE, x // SQUARE_SIZE)
+
+
+def square_center(row, col):
+    return (col * SQUARE_SIZE + SQUARE_SIZE // 2, row * SQUARE_SIZE + SQUARE_SIZE // 2)
+
+
+def caption(status):
+    if status == "checkmate":
+        return f"Checkmate - {opposite(game.current_turn)} wins"
+    if status in DRAW_CAPTIONS:
+        return DRAW_CAPTIONS[status]
+    if status == "check":
+        return f"Chess Turn {game.current_turn} - CHECK"
+    return f"Chess Turn {game.current_turn}"
+
 
 def draw_board():
     for row in range(8):
@@ -27,19 +56,25 @@ def draw_board():
             rect = pygame.Rect(col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE)
             pygame.draw.rect(screen, color, rect)
 
-font = pygame.font.SysFont("arial", 42, bold=True)
 
-WHITE_PIECE = (250, 250, 250)
-BLACK_PIECE = (20, 20, 20)
+def draw_highlights(selected_square, moves):
+    """Yellow square under the selected piece, a dot on each empty square
+    it can move to and a ring around each piece it can capture."""
+    if selected_square is None:
+        return
+    overlay = pygame.Surface((BOARD_SIZE, BOARD_SIZE), pygame.SRCALPHA)
 
-LABELS = {
-    "Pawn": "P",
-    "Rook": "R",
-    "Knight": "N",
-    "Bishop": "B",
-    "Queen": "Q",
-    "King": "K",
-}
+    row, col = selected_square
+    pygame.draw.rect(overlay, SELECTED_COLOR,
+                     pygame.Rect(col * SQUARE_SIZE, row * SQUARE_SIZE, SQUARE_SIZE, SQUARE_SIZE))
+
+    for row, col in moves:
+        if game.board.get_piece(row, col) is None:
+            pygame.draw.circle(overlay, MOVE_COLOR, square_center(row, col), SQUARE_SIZE // 7)
+        else:
+            pygame.draw.circle(overlay, MOVE_COLOR, square_center(row, col), SQUARE_SIZE // 2 - 2, width=8)
+
+    screen.blit(overlay, (0, 0))
 
 
 def draw_pieces():
@@ -49,51 +84,52 @@ def draw_pieces():
             if piece is None:
                 continue
 
-            center = (col * SQUARE_SIZE + SQUARE_SIZE // 2, row * SQUARE_SIZE + SQUARE_SIZE // 2)
+            center = square_center(row, col)
             fill = WHITE_PIECE if piece.color == "White" else BLACK_PIECE
             pygame.draw.circle(screen, fill, center, SQUARE_SIZE // 2 - 10)
 
-            label = LABELS[piece.type]
             text_color = BLACK_PIECE if piece.color == "White" else WHITE_PIECE
-            text_surface = font.render(label, True, text_color)
-            text_rect = text_surface.get_rect(center=center)
-            screen.blit(text_surface, text_rect)
+            text_surface = font.render(LABELS[piece.type], True, text_color)
+            screen.blit(text_surface, text_surface.get_rect(center=center))
+
 
 def main():
-    running = True
     clock = pygame.time.Clock()
     selected_square = None
+    highlighted_moves = []
+    status = "ongoing"  # recalculated only after a move, not every frame
+    pygame.display.set_caption(caption(status))
 
-    """the first clicked is to select the piece on the square
-                if piece exists we move to the second clicked will be for the destination square"""
-
+    running = True
     while running:
-        pygame.display.set_caption(f"Chess Turn {game.current_turn}")
-
-        """"temporary check to see if king is in check works"""
-        print(game.board.is_in_check(game.current_turn))
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
-                running = Falsepygame.display.set_caption(f"Chess Turn {game.current_turn}")
-
+                running = False
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 clicked = square_from_mouse()
+                piece = game.board.get_piece(*clicked)
 
-                if selected_square is None: #try to select piece
-                    row , col = clicked
-                    piece = game.board.get_piece(row, col)
-                    if piece is not None and piece.color == game.current_turn:
-                        selected_square = clicked
+                if piece is not None and piece.color == game.current_turn and clicked != selected_square:
+                    # select a piece, or switch to another of your own pieces
+                    selected_square = clicked
+                elif selected_square is not None and game.attempt_move(*selected_square, *clicked):
+                    status = game.game_status()
+                    pygame.display.set_caption(caption(status))
+                    selected_square = None
                 else:
-                    start_row, start_col = selected_square
-                    end_row, end_col = clicked
-                    attempt = game.attempt_move(start_row, start_col, end_row, end_col)
-                    if attempt is True:
-                        selected_square = None
+                    # clicking the selected piece again, or a square it can't reach, cancels
+                    selected_square = None
 
-        screen.fill((0, 0, 0))
+                # legal moves are only worked out when the selection changes, not every frame
+                game_over = status not in ("ongoing", "check")
+                if selected_square is None or game_over:
+                    highlighted_moves = []
+                else:
+                    highlighted_moves = game.legal_moves(*selected_square)
+
         draw_board()
+        draw_highlights(selected_square, highlighted_moves)
         draw_pieces()
         pygame.display.flip()
         clock.tick(60)

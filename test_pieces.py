@@ -2,7 +2,7 @@ from board import Board
 from pieces import Pawn
 from pieces import Rook
 
-"""tests for the pawn"""
+# tests for the pawn
 def test_pawn_moves_freely_on_empty_board():
     board = Board()
     pawn = Pawn("White")
@@ -10,9 +10,9 @@ def test_pawn_moves_freely_on_empty_board():
 
     moves = pawn.valid_moves(4,4, board.Grid)
 
-    assert (3,4) in moves #since it only moves one tile ahead"""
+    assert (3,4) in moves # since it only moves one tile ahead
 
-"""tests for the rook"""
+# tests for the rook
 def test_rook_moves_freely_on_empty_board():
 
     board = Board()

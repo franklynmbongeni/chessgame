@@ -9,22 +9,25 @@ A chess engine and GUI built from scratch in Python — no external chess librar
 
 ## Features
 
-- **Full piece movement logic** — Pawn (including double-step and diagonal captures), Rook, Knight, Bishop, Queen, and King, each implemented as its own class with its own `valid_moves` logic.
-- **Turn-based play** — alternates White/Black automatically and rejects moves that are out of turn or illegal.
-- **Check detection** — scans the board to determine whether a given player's king is currently under attack.
-- **Interactive GUI** — click-to-select, click-to-move board rendered with pygame, with legal move highlighting.
-- **Unit tested** — core piece movement rules are covered with `pytest`.
+- **Full piece movement logic** — Pawn, Rook, Knight, Bishop, Queen, and King, each implemented as its own class with its own `valid_moves` logic. Sliding pieces share one helper, as do the knight and king.
+- **Legal move checking** — moves that would leave your own king in check are rejected, including moves by pinned pieces.
+- **Special moves** — castling (with all the rules: unmoved king and rook, empty path, no castling out of, through, or into check), en passant, and pawn promotion.
+- **Game end detection** — checkmate and stalemate, plus draws by the fifty-move rule, threefold repetition, and insufficient material.
+- **Interactive GUI** — click-to-select, click-to-move board rendered with pygame. The selected piece and its legal moves are highlighted, and clicking another of your pieces switches the selection. The window title shows whose turn it is, check, and the result.
+- **Unit tested** — piece movement and all game rules are covered with `pytest`.
 
 ## Project structure
 
 ```
 chess/
 ├── pieces.py        # Piece base class + Pawn, Rook, Knight, Bishop, Queen, King
-├── board.py         # Board state, starting position, find_king, is_in_check
-├── game.py          # Game class: turn management, move validation, attempt_move
-├── main.py          # pygame GUI — click-to-move interface
-├── simulation.py     # scripted demo game (no GUI, prints board to console)
+├── board.py         # Board state, starting position, attacked squares, is_in_check
+├── game.py          # Game rules: legal moves, special moves, checkmate, stalemate, draws
+├── gui.py           # pygame GUI — click-to-move interface with highlighting
+├── main.py          # entry point: starts the GUI
+├── simulation.py    # scripted demo game (no GUI, prints board to console)
 ├── test_pieces.py   # pytest suite for piece movement rules
+├── test_game.py     # pytest suite for game rules
 └── README.md
 ```
 
@@ -60,11 +63,13 @@ pytest -v
 
 ## Roadmap
 
-- [ ] Prevent moves that leave your own king in check
-- [ ] Checkmate / stalemate detection
-- [ ] Castling
-- [ ] En passant
-- [ ] Pawn promotion
+- [x] Prevent moves that leave your own king in check
+- [x] Checkmate / stalemate detection
+- [x] Castling
+- [x] En passant
+- [x] Pawn promotion
+- [x] Draw rules (fifty-move, threefold repetition, insufficient material)
+- [ ] Choose the promotion piece in the GUI (currently always a queen)
 - [ ] Move history / algebraic notation display
 
 ## Why I built this
